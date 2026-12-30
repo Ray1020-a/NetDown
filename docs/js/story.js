@@ -61,7 +61,7 @@
       if (c === 2) { add({ link: 10 }); await say('ma', '醫院有發電機，我沒事。你照顧好自己，記得去看阿嬤。', { msg: '簡訊' }); }
       await say('wen', '海纜斷了，但島內的網路還在。所以有些東西會動，有些不會，要看它的「大腦」住在哪裡。');
       const ok = await M.apps(); S.f.apps = ok; add({ truth: ok * 4, batt: -6 });
-      await fact('web', '十個網站，大約五個會抓國外的東西', `開放文化基金會測了 2,162 個台灣常用網站的首頁：49.8% 需要境外資源，39.1% 依賴跨國雲端在台灣的節點，只有 11.1% 兩者都沒觀察到。${src(8)}`);
+      await fact('web', '一半的網站，都要抓國外的東西', `開放文化基金會測了 2,162 個台灣常用網站的首頁：49.8% 需要境外資源，39.1% 依賴跨國雲端在台灣的節點，只有 11.1% 兩者都沒觀察到。${src(8)}`);
     },
     async () => {
       when('第 3 天', 'none'); scene('blackout'); A.music('still');
@@ -165,6 +165,6 @@
     el('new').onclick = () => go(fresh()); if (old) el('cont').onclick = () => go(old);
   }
   const mu = el('mute'), sync = () => { mu.setAttribute('aria-pressed', A.muted); mu.setAttribute('aria-label', A.muted ? '打開聲音' : '關閉聲音'); }; mu.onclick = () => { A.start(); A.mute(!A.muted); sync(); }; sync();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
   boot();
 })();
