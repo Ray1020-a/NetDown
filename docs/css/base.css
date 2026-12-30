@@ -1,0 +1,23 @@
+@font-face{font-family:"ND Round";src:url(../font/nd-round.woff2) format("woff2");font-display:swap}
+:root{--ink:#0a2a36;--deep:#0d4452;--abyss:#0a2a36;--teal:#17777d;--foam:#d8efe7;--cream:#fff4e2;--sky:#f7b38a;--sand:#f6d9a6;--cable:#ff6a3d;--cable-d:#c23c12;--lamp:#ffd36b;--f:"ND Round","PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;--b:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--abyss);color:var(--ink);font:17px/1.75 var(--b);overflow-x:clip}
+h1,h2,h3,button,.btn,.go,.alt{font-family:var(--f);font-weight:400}
+h1,h2,h3{line-height:1.25;margin:0;text-wrap:balance}
+h1:focus,h2:focus{outline:0}
+p{margin:.7em 0}img,svg{max-width:100%}
+a{color:inherit;text-underline-offset:.2em}
+button{font-size:inherit;color:inherit;cursor:pointer}
+button:disabled{cursor:default}
+:focus-visible{outline:3px solid var(--cable);outline-offset:3px;border-radius:6px}
+.c{display:inline-block;min-width:1.7em;padding:0 .35em;margin:0 .15em;border-radius:99px;font:600 12px/1.6 system-ui,sans-serif;text-align:center;text-decoration:none;background:rgba(10,42,54,.11);vertical-align:.18em;white-space:nowrap}
+.c:hover{background:var(--cable);color:#fff}
+.dark .c{background:rgba(255,255,255,.17)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5em;min-height:54px;padding:.55em 1.5em;border-radius:99px;background:var(--cable-d);color:#fff;text-decoration:none;font-size:20px;border:0;transition:transform .15s}
+.btn:hover{transform:translateY(-2px)}.btn.ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;z-index:99;background:#fff;padding:8px 16px}
+@keyframes bob{50%{transform:translateY(6px) rotate(-.6deg)}}@keyframes beam{0%,100%{opacity:.08}50%{opacity:.34}}@keyframes wave{0%{opacity:0}50%{opacity:1}100%{opacity:0}}@keyframes tw{0%,92%,100%{opacity:1}95%{opacity:.4}}
+.bob{animation:bob 5s ease-in-out infinite;transform-origin:center;transform-box:fill-box}.beam{animation:beam 6s ease-in-out infinite}.wave{animation:wave 2.4s infinite}.lit:nth-of-type(7n){animation:tw 9s infinite}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
