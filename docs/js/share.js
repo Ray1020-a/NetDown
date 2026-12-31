@@ -8,18 +8,17 @@ ND.share = (() => {
     bottle: { name: '漂流瓶', text: '這三十二天很難，你還是撐過來了。如果再來一次，你已經知道第一步該做什麼。', line: '下一次，我會先準備好。' }
   };
   const URL_ = location.protocol.startsWith('http') ? new URL('index.html', location.href).href.split('#')[0] : 'https://ray1020-a.github.io/NetDown/';
-  const svgImg = s => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s.replace('<svg ', '<svg width="1080" height="608" ')); });
-  const F = '"ND Round","PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif';
-  function wrap(c, t, x, y, w, lh) { let l = ''; for (const ch of t) { if (c.measureText(l + ch).width > w && !'，。、！？」'.includes(ch)) { c.fillText(l, x, y); y += lh; l = ch; } else l += ch; } c.fillText(l, x, y); return y + lh; }
+  const F = '"ND Pixel","PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif';
+  const font = (t = '守燈人') => document.fonts && document.fonts.load ? Promise.race([document.fonts.load('60px "ND Pixel"', t), new Promise(r => setTimeout(r, 1500))]).catch(() => {}) : Promise.resolve();
   async function draw(k, S) {
-    if (document.fonts && document.fonts.load) await Promise.race([Promise.all([document.fonts.load('60px "ND Round"', '守燈人')]), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
-    const E = ENDS[k], cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350; const c = cv.getContext('2d');
-    c.fillStyle = '#0a2a36'; c.fillRect(0, 0, 1080, 1350); c.drawImage(await svgImg(ND.art.scene({ lamp: 'end', radio: 'board', tree: 'temple', bottle: 'repair' }[k])), 0, 0, 1080, 608);
-    c.strokeStyle = '#ff6a3d'; c.lineWidth = 12; c.beginPath(); c.moveTo(-10, 640); c.bezierCurveTo(260, 580, 420, 700, 640, 640); c.bezierCurveTo(820, 590, 950, 650, 1090, 616); c.stroke();
-    c.fillStyle = '#bfe3dc'; c.font = `40px ${F}`; c.fillText('斷網三十二天後，我是', 80, 750); c.fillStyle = '#fff4e2'; c.font = `150px ${F}`; c.fillText(E.name, 72, 912);
-    c.font = `46px ${F}`; wrap(c, E.line, 80, 1000, 920, 62);
-    [['電力', S.batt, '#ffd36b'], ['人情', S.link, '#ff8a6b'], ['清晰', S.truth, '#8fe0d6']].forEach(([n, v, col], i) => { const x = 80 + i * 316; c.fillStyle = '#bfe3dc'; c.font = `34px ${F}`; c.fillText(n, x, 1092); c.fillStyle = '#1d4a59'; c.fillRect(x, 1112, 276, 18); c.fillStyle = col; c.fillRect(x, 1112, 276 * v / 100, 18); });
-    c.fillStyle = '#ffd36b'; c.fillRect(0, 1186, 1080, 164); c.fillStyle = '#0a2a36'; c.font = `46px ${F}`; c.fillText('換你試試：訊號消失的三十二天', 80, 1258); c.font = `30px ${F}`; c.fillText(URL_.replace(/^https?:\/\//, '').slice(0, 58), 80, 1310);
+    await font(); const E = ENDS[k], X = ND.px, H = X.HEX, cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350; const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+    c.fillStyle = H[0]; c.fillRect(0, 0, 1080, 1350); const s = { lamp: 'end', radio: 'board', tree: 'temple', bottle: 'repair' }[k]; c.drawImage(X.still(s, 180, 118, 'full', .72), 0, 0, 1080, 708);
+    /* 三十二天的顏色：8、4、2、3、4、16 色，依序排成一條底片 */
+    [['night', 'slow'], ['outage', 'intl'], ['blackout', 'none'], ['temple', 'radio'], ['hall', 'thin'], ['end', 'full']].forEach(([a, n], i) => c.drawImage(X.still(a, 60, 44, n, .72), i * 180, 714, 180, 132));
+    c.fillStyle = H[4]; c.fillRect(0, 708, 1080, 6); c.fillRect(0, 846, 1080, 6); for (let i = 1; i < 6; i++) c.fillRect(i * 180 - 3, 714, 6, 132);
+    c.fillStyle = H[4]; c.font = `36px ${F}`; c.fillText('斷網三十二天後，我是', 60, 916); c.fillStyle = H[5]; c.font = `144px ${F}`; c.fillText(E.name, 54, 1054); c.fillStyle = H[4]; c.font = `48px ${F}`; c.fillText(E.line, 60, 1128);
+    [['電力', S.batt, H[5]], ['人情', S.link, H[6]], ['清晰', S.truth, H[3]]].forEach(([n, v, col], i) => { const x = 60 + i * 324; c.fillStyle = H[4]; c.font = `36px ${F}`; c.fillText(n, x, 1186); c.fillRect(x + 90, 1158, 216, 30); c.fillStyle = H[0]; c.fillRect(x + 96, 1164, 204, 18); c.fillStyle = col; c.fillRect(x + 96, 1164, Math.round(204 * v / 100 / 6) * 6, 18); });
+    c.fillStyle = H[5]; c.fillRect(0, 1218, 1080, 132); c.fillStyle = H[0]; c.font = `48px ${F}`; c.fillText('換你試試：訊號消失的三十二天', 60, 1282); c.font = `24px ${F}`; c.fillText(URL_.replace(/^https?:\/\//, '').slice(0, 58), 60, 1324);
     return cv;
   }
   async function wire(k, S, u) {
@@ -34,5 +33,5 @@ ND.share = (() => {
       if (!navigator.share) return copy(); try { await navigator.share(d); } catch (e) { if (e.name !== 'AbortError') copy(); }
     };
   }
-  return { ENDS, wire, draw, svgImg, F, wrap };
+  return { ENDS, wire, draw, font, F };
 })();

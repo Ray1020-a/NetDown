@@ -8,43 +8,56 @@
   const clamp = n => Math.max(0, Math.min(100, n));
 
   function hud() {
-    el('stats').innerHTML = [['batt', '電力', 'M4 8h14v8H4ZM18 11h2v2h-2'], ['link', '人情', 'M12 19s-7-4.500-7-9.500A3.800 3.800 0 0 1 12 7a3.800 3.800 0 0 1 7 2.500C19 14.500 12 19 12 19Z'], ['truth', '清晰', 'M10.500 16a5.500 5.500 0 1 0 0-11 5.500 5.500 0 0 0 0 11ZM15 15l5 5']]
-      .map(([k, n, d]) => `<div data-s="${k}"><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><span>${n}</span></dt><dd><i style="width:${S[k]}%"></i><span class="vh">${S[k]}</span></dd></div>`).join('');
+    el('stats').innerHTML = [['batt', '電力'], ['link', '人情'], ['truth', '清晰']].map(([k, n]) => `<div data-s="${k}"><dt>${n}</dt><dd><i style="width:${S[k]}%"></i><span class="vh">${S[k]}</span></dd></div>`).join('');
   }
   function add(o) { for (const k in o) S[k] = clamp(S[k] + o[k]); hud(); for (const k in o) { const d = el('stats').querySelector(`[data-s=${k}]`); if (d) d.classList.add(o[k] > 0 ? 'up' : 'down'); } }
-  function scene(k, o) { const d = document.createElement('div'); d.className = 'sc'; d.innerHTML = ND.art.scene(k, o); const st = el('stage'); st.append(d); requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add('in'))); setTimeout(() => { while (st.children.length > 1) st.firstChild.remove(); }, 900); }
-  const NET = { slow: [2, '網路變慢'], intl: [1, '連不到國外'], none: [0, '島內也斷訊'], thin: [1, '只有備援'], full: [4, '訊號恢復'] };
-  function when(day, net) { el('day').textContent = day; const [n, t] = NET[net]; el('net').innerHTML = `<i class="bars b${n}" aria-hidden="true"><b></b><b></b><b></b><b></b></i>${t}`; }
+  /* 畫面的顏色數就是頻寬：ND.pal 決定全部畫面（含介面）能用幾種顏色 */
+  const ST = ND.px.stage(el('stage')); let cur = 'night'; ND.pal = 'full';
+  const paint = p => { ND.pal = p; document.documentElement.dataset.net = p; ST.show(cur, p); };
+  function scene(k, p) { cur = k; paint(p || ND.pal); }
+  const NET = { ok: [4, '網路正常'], slow: [2, '網路變慢'], intl: [1, '連不到國外'], none: [0, '島內也斷訊'], thin: [1, '只有備援'], full: [4, '訊號恢復'] };
+  function when(day, net, p) { el('day').textContent = day; const [n, t] = NET[net]; el('net').innerHTML = `<i class="bars b${n}" aria-hidden="true"><b></b><b></b><b></b><b></b></i>${t}`; ND.pal = p || (net === 'ok' ? 'full' : net); document.documentElement.dataset.net = ND.pal; }
 
-  /* 對話：點一下、空白鍵或 Enter 前進 */
+  /* 打字機：全文一開始就在頁面上（報讀軟體讀得到），只是還沒顯色 */
+  function type(root, tick) {
+    if (ND.px.calm) return { done: true, skip() {} };
+    const W = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), T = []; while (W.nextNode()) T.push(W.currentNode);
+    const Q = T.map(n => { const a = document.createElement('span'), b = document.createElement('span'); b.className = 'off'; b.textContent = n.data; n.replaceWith(a, b); return [a, b, [...b.textContent]]; }); let i = 0, j = 0, o = { done: false, skip() { clearInterval(id); Q.forEach(([a, b, s]) => { a.textContent = s.join(''); b.textContent = ''; }); o.done = true; tick(0, true); } }, n = 0;
+    const id = setInterval(() => { const q = Q[i]; if (!q) return o.skip(); j++; q[0].textContent = q[2].slice(0, j).join(''); q[1].textContent = q[2].slice(j).join(''); if (j >= q[2].length) { i++; j = 0; } tick(++n); }, 26); return o;
+  }
+  /* 對話：點一下、空白鍵或 Enter 先顯示全文，再前進 */
   const say = (who, text, o = {}) => new Promise(done => {
-    const p = el('panel'); p.className = 'panel say' + (o.msg ? ' msg' : '') + (who ? '' : ' nar');
-    p.innerHTML = `<button class="next">${who ? `<span class="face">${ND.art.face(who)}</span>` : ''}<span class="tx">${who ? `<b>${ND.art.NAME[who]}${o.msg ? `<small>${o.msg}</small>` : ''}</b>` : ''}<span>${text}</span></span><svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>`;
-    if (o.msg) A.sfx('msg', .5);
-    const b = p.querySelector('.next'); b.focus({ preventScroll: true }); const t = performance.now();
-    b.onclick = () => { if (performance.now() - t < 180) return; A.sfx('tap', .35); done(); };
+    const p = el('panel'); p.className = 'panel say typing' + (o.msg ? ' msg' : '') + (who ? '' : ' nar');
+    p.innerHTML = `<button class="next win">${who ? `<span class="face"></span><span class="who">${ND.px.NAME[who]}${o.msg ? `<small>${o.msg}</small>` : ''}</span>` : ''}<span class="tx">${text}</span><i class="arr"></i></button>`;
+    const b = p.querySelector('.next'); let cv = null, m = 0; if (who) { cv = ND.px.face(who, 0, ND.pal); p.querySelector('.face').append(cv); }
+    if (o.msg) A.sfx('msg', .5); b.focus({ preventScroll: true });
+    const mouth = v => { if (cv && v !== m) { m = v; ND.px.face(who, v, ND.pal, cv); } };
+    const t = type(p.querySelector('.tx'), (n, end) => { if (end) { p.classList.remove('typing'); mouth(0); } else if (n % 3 === 0) mouth(m ? 0 : 1); }); if (t.done) p.classList.remove('typing');
+    b.onclick = () => { if (!t.done) return t.skip(); A.sfx('tap', .35); done(); };
   });
   const choose = (q, opts) => new Promise(done => {
-    const p = el('panel'); p.className = 'panel pick'; p.innerHTML = `<h2>${q}</h2>${opts.map((o, i) => `<button data-i="${i}">${o}</button>`).join('')}`;
+    const p = el('panel'); p.className = 'panel pick'; p.innerHTML = `<div class="win"><h2>${q}</h2>${opts.map((o, i) => `<button class="opt" data-i="${i}">${o}</button>`).join('')}</div>`;
     p.querySelectorAll('button').forEach(b => b.onclick = () => { A.sfx('pop', .6); done(+b.dataset.i); });
     const h = p.querySelector('h2'); h.tabIndex = -1; h.focus({ preventScroll: true });
   });
   const fact = (id, title, body) => new Promise(done => {
     if (!S.facts.includes(id)) S.facts.push(id); const p = el('panel'); p.className = 'panel fact'; A.sfx('paper', .7);
-    p.innerHTML = `<p class="real">這是真的</p><h2>${title}</h2><p>${body}</p><button class="go">繼續故事</button>`; const g = p.querySelector('.go'); g.onclick = () => { A.sfx('tap', .4); done(); }; g.focus({ preventScroll: true });
+    p.innerHTML = `<div class="win"><p class="real">這是真的</p><h2>${title}</h2><p>${body}</p><button class="go">繼續故事</button></div>`; const g = p.querySelector('.go'); g.onclick = () => { A.sfx('tap', .4); done(); }; g.focus({ preventScroll: true });
   });
   const title = (a, b) => new Promise(done => {
-    const p = el('panel'); p.className = 'panel title'; p.innerHTML = `<button class="next"><strong>${a}</strong><span>${b}</span></button>`; const n = p.querySelector('.next'); n.focus({ preventScroll: true }); let k = false; const f = () => { if (!k) { k = true; done(); } }; n.onclick = f; setTimeout(f, 2600);
+    const p = el('panel'); p.className = 'panel title'; p.innerHTML = `<button class="next"><strong>${a}</strong><span>${b}</span><em>畫面剩下 ${ND.px.COUNT[ND.pal]} 色</em></button>`; const n = p.querySelector('.next'); n.focus({ preventScroll: true }); let k = false; const f = () => { if (!k) { k = true; done(); } }; n.onclick = f; setTimeout(f, 2600);
   });
 
   const CH = [
     async () => {
-      when('前一晚', 'slow'); scene('night'); A.music('tide');
+      when('前一晚', 'ok'); scene('night'); A.music('tide');
       await title('前一晚', '晚上九點四十分，汐港');
       await say('', '汐港是東海岸的一個小鎮。媽媽在鎮上的醫院值夜班，阿嬤住在港口的另一頭。');
       await say('sis', '我終於學會煮味噌湯了！明天視訊煮給你看。', { msg: '從大阪傳來' });
+      const mn = document.querySelector('main'); mn.classList.add('quake'); A.sfx('bad', .5); setTimeout(() => mn.classList.remove('quake'), 1600);
       await say('', '你正要回她，地板忽然晃了起來。搖了很久、很久。');
-      await say('', '燈還亮著，櫃子也沒倒。你鬆一口氣，才發現手機上的影片一直在轉圈圈。');
+      when('前一晚', 'slow'); scene('night');
+      await say('', '燈還亮著，櫃子也沒倒。你鬆一口氣，才發現手機上的影片一直在轉圈圈，連顏色都變少了。');
       await say('wen', '外海大地震，海底可能山崩了，好幾條海纜的訊號都不對勁。');
       await say('wen', '我得趕去登陸站。你趁現在還有一點網路，把重要的事先做好！');
       const k = await M.pack(); k.forEach(x => S.f[x] = 1); add({ batt: S.f.power ? 25 : 0, link: S.f.meet ? 8 : 0, truth: S.f.phone ? 5 : 0 });
@@ -71,7 +84,7 @@
       add({ batt: S.f.power ? -8 : -20 });
       scene('day');
       const r = await M.find(S.f); S.f.steps = r.steps; add({ link: r.found ? (r.steps <= 1 ? 20 : r.steps <= 3 ? 15 : 10) : 5 });
-      scene(r.found ? 'temple' : 'dusk');
+      scene(r.found ? 'temple' : 'dusk', 'radio');
       if (r.found) await say('ama', '哎唷，你怎麼滿頭大汗？來，坐下一起聽。電台說山那邊的路明天會通。');
       else await say('ama', '我等不到你電話，就自己走來了。你看，我還帶了一台收音機。');
       await say('ama', '我小時候，整個村子只有一支電話。要找人，就是約好地方，然後用走的。');
@@ -81,7 +94,7 @@
       await fact('plan', '最有用的準備，常常不是科技', `中研院研究海纜的李梅君，會跟孩子先約好找不到人時的見面地點，也把重要電話手寫貼在家裡。${src(4)}在日本，準備一台收音機也是很基本的觀念，因為地震時可能連不上網。${src(4)}`);
     },
     async () => {
-      when('第 5 天', 'none'); scene('board'); A.music('neighbors');
+      when('第 5 天', 'none', 'radio'); scene('board'); A.music('neighbors');
       await title('第 5 天', '公布欄上的紙條');
       await say('fu', S.f.cash ? '刷卡機不能用，還好你有帶現金。其他人喔，我都先記在本子上。' : '刷卡機不能用。沒關係，我先幫你記在本子上，等網路好了再算。');
       add({ link: 4 });
@@ -124,8 +137,10 @@
       const m = await M.hook(); add({ link: 5, truth: m < 2 ? 5 : 2 });
       await say('wen', '兩頭都撈起來了！接下來是最安靜的工作。每一條光纖都要接準，光才過得去。');
       await M.fibre();
-      scene('end'); when('第 32 天', 'full'); add({ batt: 20 });
+      scene('end', 'thin');
       await say('', '回到港口時，天已經黑了。燈塔亮著。你的手機，忽然震了一下。');
+      when('第 32 天', 'full'); scene('end'); add({ batt: 20 }); A.sfx('good', .7);
+      await say('', '顏色回來了。');
       await flood();
       await say('', '你第一天早上打的那句「我們沒事」，圈圈終於停了。旁邊出現兩個小小的字：已讀。');
       await say('sis', '現在就視訊！！我煮了三十二天的味噌湯，超好喝的！', { msg: '剛剛' });
@@ -136,22 +151,22 @@
   ];
   const flood = () => new Promise(done => {
     const L = [['第 1 天', '你們還好嗎？看到回我'], ['第 2 天', '電話也打不通。我一直在看新聞'], ['第 4 天', '同學說只是海纜斷了，叫我不要擔心。我還是擔心'], ['第 9 天', '今天練習煮阿嬤的滷肉，太鹹了'], ['第 17 天', '台灣來的留學生約好每天一起看消息，互相打氣'], ['第 25 天', '我夢到你回我訊息'], ['第 31 天', '看到再回就好。我一直都在']];
-    const p = el('panel'); p.className = 'panel flood'; p.innerHTML = '<h2>姊姊傳來 47 則訊息</h2><ol></ol>'; const o = p.querySelector('ol'); let i = 0;
-    const go = () => { if (i < L.length) { o.insertAdjacentHTML('beforeend', `<li><small>${L[i][0]}</small>${L[i][1]}</li>`); A.sfx('msg', .45); o.lastChild.scrollIntoView({ block: 'nearest' }); i++; setTimeout(go, i < 3 ? 1100 : 1300); } else { p.insertAdjacentHTML('beforeend', '<button class="go">打開鏡頭</button>'); const g = p.querySelector('.go'); g.onclick = () => done(); g.focus({ preventScroll: true }); g.scrollIntoView({ block: 'nearest' }); } };
+    const p = el('panel'); p.className = 'panel flood'; p.innerHTML = '<div class="win"><h2>姊姊傳來 47 則訊息</h2><ol></ol></div>'; const w = p.firstChild; const o = p.querySelector('ol'); let i = 0;
+    const go = () => { if (i < L.length) { o.insertAdjacentHTML('beforeend', `<li><small>${L[i][0]}</small>${L[i][1]}</li>`); A.sfx('msg', .45); o.lastChild.scrollIntoView({ block: 'nearest' }); i++; setTimeout(go, i < 3 ? 1100 : 1300); } else { w.insertAdjacentHTML('beforeend', '<button class="go">打開鏡頭</button>'); const g = p.querySelector('.go'); g.onclick = () => done(); g.focus({ preventScroll: true }); g.scrollIntoView({ block: 'nearest' }); } };
     go();
   });
 
   function ending() {
     const o = S.f.open !== 'closed'; let k;
     if (o && S.truth >= 75 && S.link >= 75) k = 'lamp'; else if (S.truth < 55 && S.link < 65) k = 'bottle'; else if (S.truth >= S.link) k = 'radio'; else k = 'tree';
-    A.music('splice'); scene('end'); document.body.classList.add('ended'); const E = ND.share.ENDS[k], p = el('panel'); p.className = 'panel end';
+    A.music('splice'); when('第 32 天', 'full'); scene('end'); document.body.classList.add('ended'); const E = ND.share.ENDS[k], p = el('panel'); p.className = 'panel end';
     const deed = { kept: '你讓留言板一直開著，北岸三戶人家才有水喝。', reopened: '你一度讓留言板關掉，後來親手把它打開。', closed: '留言板直到最後都關著。有些話，沒有人聽見。' }[S.f.open || 'closed'];
-    p.innerHTML = `<p class="real">你的結局</p><h1>${E.name}</h1><p class="lead">${E.text}</p><p>${deed}</p>
+    p.innerHTML = `<div class="win"><p>你的結局</p><h1>${E.name}</h1><p class="lead">${E.text}</p><p>${deed}</p>
       <ul class="sum"><li><b>${S.f.apps ?? 0}/5</b>猜中會動的 App</li><li><b>${S.f.board ?? 0}/5</b>判斷對的紙條</li><li><b>${S.f.steps ?? 0} 站</b>找阿嬤走的路</li></ul>
       <div class="sharebox"><img id="card" alt="你的結局圖卡：${E.name}" width="1080" height="1350"><div><button class="go" id="sh">分享我的結局</button><button class="alt" id="dl">儲存圖卡</button><button class="alt" id="cp">複製文字和連結</button><p class="hint" id="st" role="status">也可以長按圖片儲存。</p></div></div>
       <a class="go cta" href="card.html">把故事帶回家：做一張家人的斷網約定卡</a>
       <details><summary>哪些是真的，哪些是編的？</summary><p>汐港和故事裡的人都是虛構的，32 天連不到國外也是刻意設定的極端情況。海纜全斷很難發生，更可能的是變慢、限流、時好時壞。${src(2)}${src(12)}</p><p>真實的部分：App 測試結果${src(5)}、斷纜原因${src(10)}、修復天數${src(8)}、「九條全斷」的傳言${src(2)}，以及雜貨店記帳、大家聚在一起收訊號，都來自馬祖居民的經驗${src(2)}。「12 格頻寬」是為了遊戲簡化的數字。</p></details>
-      <div class="row"><button class="alt" id="again">再玩一次</button><a class="alt" href="index.html#know">看海纜知識</a><a class="alt" href="sources.html">全部出處</a></div>`;
+      <div class="row"><button class="alt" id="again">再玩一次</button><a class="alt" href="index.html#know">看海纜知識</a><a class="alt" href="sources.html">全部出處</a></div></div>`;
     try { localStorage.removeItem(KEY); } catch (e) {}
     const h = p.querySelector('h1'); h.tabIndex = -1; h.focus({ preventScroll: true }); el('again').onclick = () => { document.body.classList.remove('ended'); S = fresh(); hud(); run(); };
     ND.share.wire(k, S, { img: el('card'), share: el('sh'), dl: el('dl'), copy: el('cp'), st: el('st') });
@@ -159,8 +174,8 @@
   async function run() { for (; S.ch < CH.length; ) { await CH[S.ch](); S.ch++; save(); } ending(); }
 
   function boot() {
-    hud(); when('準備', 'slow'); scene('night'); const old = read(), p = el('panel'); p.className = 'panel pick intro';
-    p.innerHTML = `<h1>訊號消失的<br>三十二天</h1><p>約 8 分鐘。打開聲音更有感覺。</p><p class="hint">這是虛構故事，會提到地震、停電和找家人。不收集任何資料，進度只存在你的裝置裡。</p>${old ? '<button id="cont">從上次的地方繼續</button>' : ''}<button id="new" class="go">${old ? '重新開始' : '開始故事'}</button>`;
+    hud(); when('準備', 'ok'); scene('home'); const old = read(), p = el('panel'); p.className = 'panel pick intro';
+    p.innerHTML = `<div class="win"><h1>訊號消失的<br>三十二天</h1><p class="hint">約 8 分鐘，建議開聲音。<br>畫面的顏色會越來越少，那就是你剩下的頻寬。</p><p style="font-size:15px">這是虛構故事，會提到地震、停電和找家人。進度只存在你的裝置裡。</p>${old ? '<button id="cont" class="go">從上次的地方繼續</button>' : ''}<button id="new" class="${old ? 'alt' : 'go'}" style="width:100%;margin-top:15px">${old ? '重新開始' : '開始故事'}</button></div>`;
     const go = s => { S = s; hud(); A.start(); A.sfx('good', .5); run(); };
     el('new').onclick = () => go(fresh()); if (old) el('cont').onclick = () => go(old);
   }
